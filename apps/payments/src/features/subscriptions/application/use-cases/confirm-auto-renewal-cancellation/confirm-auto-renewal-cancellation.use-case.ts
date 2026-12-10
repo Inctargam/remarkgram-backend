@@ -4,6 +4,7 @@ import { AutoRenewalOperationStatus } from '../../../domain/enums/auto-renewal-o
 import { AutoRenewalOperationType } from '../../../domain/enums/auto-renewal-operation-type.enum.js';
 import { SubscriptionCancellationConflictError } from '../../errors/subscription-cancellation-conflict.error.js';
 import { SubscriptionsRepository } from '../../ports/subscriptions.repository.js';
+import type { SubscriptionPaymentApplication } from '../../types/subscriptions.types.js';
 
 export class ConfirmAutoRenewalCancellationCommand extends Command<void> {
   constructor(
@@ -33,21 +34,7 @@ export class ConfirmAutoRenewalCancellationUseCase implements ICommandHandler<Co
     await this.subscriptionsRepository.lockByUserId(owner.userId, tx);
 
     const application = await this.subscriptionsRepository.findPaymentApplication(paymentId, tx);
-    const autoRenewalOperation = application?.autoRenewalOperation;
-    if (
-      !application ||
-      application.result.action !== 'SCHEDULED' ||
-      !autoRenewalOperation ||
-      autoRenewalOperation.type !== AutoRenewalOperationType.TRANSFER ||
-      !autoRenewalOperation.sourceSubscriptionId ||
-      autoRenewalOperation.sourceProviderSubscriptionId !== providerSubscriptionId
-    ) {
-      throw new SubscriptionCancellationConflictError(
-        paymentId,
-        providerSubscriptionId,
-        'CANCELLATION_APPLICATION_MISMATCH',
-      );
-    }
+    const autoRenewalOperation = this.getTransferOperation(application, paymentId, providerSubscriptionId);
 
     switch (autoRenewalOperation.status) {
       // Провайдер подтвердил отключение: старая подписка станет RETIRED, операция — BINDING_PENDING.
@@ -67,5 +54,29 @@ export class ConfirmAutoRenewalCancellationUseCase implements ICommandHandler<Co
           'CANCELLATION_APPLICATION_MISMATCH',
         );
     }
+  }
+
+  private getTransferOperation(
+    application: SubscriptionPaymentApplication | null,
+    paymentId: string,
+    providerSubscriptionId: string,
+  ) {
+    const autoRenewalOperation = application?.autoRenewalOperation;
+    if (
+      !application ||
+      application.result.action !== 'SCHEDULED' ||
+      !autoRenewalOperation ||
+      autoRenewalOperation.type !== AutoRenewalOperationType.TRANSFER ||
+      !autoRenewalOperation.sourceSubscriptionId ||
+      autoRenewalOperation.sourceProviderSubscriptionId !== providerSubscriptionId
+    ) {
+      throw new SubscriptionCancellationConflictError(
+        paymentId,
+        providerSubscriptionId,
+        'CANCELLATION_APPLICATION_MISMATCH',
+      );
+    }
+
+    return autoRenewalOperation;
   }
 }

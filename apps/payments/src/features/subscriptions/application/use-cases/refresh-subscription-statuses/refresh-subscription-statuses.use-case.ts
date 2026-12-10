@@ -3,6 +3,7 @@ import type { PaymentsTransactionContext } from '../../../../payments/applicatio
 import { SubscriptionStatus } from '../../../domain/enums/subscription-status.enum.js';
 import { SubscriptionsRepository } from '../../ports/subscriptions.repository.js';
 import { RecordBusinessAccessService } from '../../services/record-business-access.service.js';
+import type { SubscriptionForPayment } from '../../types/subscriptions.types.js';
 
 @Injectable()
 export class RefreshSubscriptionStatusesUseCase {
@@ -17,19 +18,8 @@ export class RefreshSubscriptionStatusesUseCase {
     const subscriptions = await this.subscriptions.findByUserId(userId, tx);
     const now = new Date();
 
-    const expiredIds = subscriptions
-      .filter(
-        (subscription) => subscription.status !== SubscriptionStatus.EXPIRED && subscription.expiresAt <= now,
-      )
-      .map((subscription) => subscription.subscriptionId);
-    const activeIds = subscriptions
-      .filter(
-        (subscription) =>
-          subscription.status === SubscriptionStatus.PENDING &&
-          subscription.startsAt <= now &&
-          subscription.expiresAt > now,
-      )
-      .map((subscription) => subscription.subscriptionId);
+    const expiredIds = this.getExpiredSubscriptionIds(subscriptions, now);
+    const activeIds = this.getSubscriptionIdsToActivate(subscriptions, now);
 
     if (expiredIds.length === 0 && activeIds.length === 0) return;
 
@@ -39,5 +29,24 @@ export class RefreshSubscriptionStatusesUseCase {
 
     // Один снимок после обоих переходов: между соседними периодами доступ не отключается.
     await this.accessEvents.execute(userId, tx, now);
+  }
+
+  private getExpiredSubscriptionIds(subscriptions: SubscriptionForPayment[], now: Date) {
+    return subscriptions
+      .filter(
+        (subscription) => subscription.status !== SubscriptionStatus.EXPIRED && subscription.expiresAt <= now,
+      )
+      .map((subscription) => subscription.subscriptionId);
+  }
+
+  private getSubscriptionIdsToActivate(subscriptions: SubscriptionForPayment[], now: Date) {
+    return subscriptions
+      .filter(
+        (subscription) =>
+          subscription.status === SubscriptionStatus.PENDING &&
+          subscription.startsAt <= now &&
+          subscription.expiresAt > now,
+      )
+      .map((subscription) => subscription.subscriptionId);
   }
 }

@@ -19,6 +19,17 @@ export class ChangeSubscriptionAutoRenewalUseCase implements ICommandHandler<Cha
   constructor(private readonly workflow: ChangeSubscriptionAutoRenewalWorkflow) {}
 
   execute({ params }: ChangeSubscriptionAutoRenewalCommand) {
+    this.validateParams(params);
+
+    return this.workflow.execute({
+      workflowId: `subscription-auto-renewal:${params.userId}:${params.idempotencyKey.toLowerCase()}`,
+      userId: params.userId,
+      subscriptionId: params.subscriptionId.toLowerCase(),
+      autoRenewalEnabled: params.autoRenewalEnabled,
+    });
+  }
+
+  private validateParams(params: ChangeSubscriptionAutoRenewalParams) {
     if (!Number.isSafeInteger(params.userId) || params.userId <= 0) {
       throw new InvalidSubscriptionAutoRenewalRequestError('INVALID_USER_ID');
     }
@@ -31,12 +42,5 @@ export class ChangeSubscriptionAutoRenewalUseCase implements ICommandHandler<Cha
     if (typeof params.autoRenewalEnabled !== 'boolean') {
       throw new InvalidSubscriptionAutoRenewalRequestError('INVALID_AUTO_RENEWAL_ENABLED');
     }
-
-    return this.workflow.execute({
-      workflowId: `subscription-auto-renewal:${params.userId}:${params.idempotencyKey.toLowerCase()}`,
-      userId: params.userId,
-      subscriptionId: params.subscriptionId.toLowerCase(),
-      autoRenewalEnabled: params.autoRenewalEnabled,
-    });
   }
 }

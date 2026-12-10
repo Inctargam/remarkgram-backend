@@ -417,6 +417,47 @@ describe('ApplySuccessfulPaymentUseCase', () => {
     expect(repository.createWithPaymentApplication).not.toHaveBeenCalled();
   });
 
+  it('rejects a purchase while an earlier subscription still owns auto-renewal', async () => {
+    const { useCase, repository, command, access } = fixture();
+    repository.findByUserId.mockResolvedValue([
+      existing({
+        status: SubscriptionStatus.ACTIVE,
+        autoRenewalStatus: AutoRenewalStatus.ENABLED,
+        expiresAt: new Date('2026-11-01T00:00:00.000Z'),
+      }),
+      existing({
+        subscriptionId: 'queued-subscription',
+        providerSubscriptionId: 'sub_queued',
+        status: SubscriptionStatus.PENDING,
+        startsAt: new Date('2026-11-01T00:00:00.000Z'),
+        expiresAt: new Date('2026-12-01T00:00:00.000Z'),
+      }),
+    ]);
+
+    await expect(useCase.execute(command)).rejects.toMatchObject({
+      reason: 'AUTO_RENEWAL_ENABLED_ON_NON_LAST_SUBSCRIPTION',
+    });
+    expect(repository.setAutoRenewalState).not.toHaveBeenCalled();
+    expect(repository.createWithPaymentApplication).not.toHaveBeenCalled();
+    expect(access.execute).not.toHaveBeenCalled();
+  });
+
+  it.each([null, undefined, 'sub_other'])(
+    'rejects renewal without its provider binding: %s',
+    async (providerSubscriptionId) => {
+      const { useCase, repository, command, access } = fixture({
+        type: PaymentType.RENEWAL,
+        providerSubscriptionId,
+      });
+      repository.findByUserId.mockResolvedValue([existing()]);
+
+      await expect(useCase.execute(command)).rejects.toMatchObject({ reason: 'RENEWAL_SUBSCRIPTION_NOT_FOUND' });
+      expect(repository.renewWithPaymentApplication).not.toHaveBeenCalled();
+      expect(repository.createWithPaymentApplication).not.toHaveBeenCalled();
+      expect(access.execute).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([AutoRenewalStatus.ENABLED, AutoRenewalStatus.DISABLED, AutoRenewalStatus.RETIRED])(
     'restores ACTIVE after period expiry without changing %s auto-renewal',
     async (autoRenewalStatus) => {

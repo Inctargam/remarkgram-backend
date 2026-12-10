@@ -4,6 +4,7 @@ import { AutoRenewalOperationStatus } from '../../../domain/enums/auto-renewal-o
 import { AutoRenewalOperationType } from '../../../domain/enums/auto-renewal-operation-type.enum.js';
 import { SubscriptionBindingConflictError } from '../../errors/subscription-binding-conflict.error.js';
 import { SubscriptionsRepository } from '../../ports/subscriptions.repository.js';
+import type { SubscriptionPaymentApplication } from '../../types/subscriptions.types.js';
 
 export class BindProviderSubscriptionCommand extends Command<void> {
   constructor(
@@ -29,19 +30,7 @@ export class BindProviderSubscriptionUseCase implements ICommandHandler<BindProv
     await this.subscriptionsRepository.lockByUserId(owner.userId, tx);
     const application = await this.subscriptionsRepository.findPaymentApplication(paymentId, tx);
 
-    const autoRenewalOperation = application?.autoRenewalOperation;
-    if (
-      !application ||
-      application.result.action !== 'SCHEDULED' ||
-      !autoRenewalOperation ||
-      autoRenewalOperation.type !== AutoRenewalOperationType.TRANSFER
-    ) {
-      throw new SubscriptionBindingConflictError(
-        paymentId,
-        providerSubscriptionId,
-        'BINDING_APPLICATION_MISMATCH',
-      );
-    }
+    const autoRenewalOperation = this.getTransferOperation(application, paymentId, providerSubscriptionId);
 
     switch (autoRenewalOperation.status) {
       // Старое автопродление отключено: сохраняем новую provider-связь и завершаем операцию.
@@ -71,5 +60,27 @@ export class BindProviderSubscriptionUseCase implements ICommandHandler<BindProv
           'CANCELLATION_NOT_CONFIRMED',
         );
     }
+  }
+
+  private getTransferOperation(
+    application: SubscriptionPaymentApplication | null,
+    paymentId: string,
+    providerSubscriptionId: string,
+  ) {
+    const autoRenewalOperation = application?.autoRenewalOperation;
+    if (
+      !application ||
+      application.result.action !== 'SCHEDULED' ||
+      !autoRenewalOperation ||
+      autoRenewalOperation.type !== AutoRenewalOperationType.TRANSFER
+    ) {
+      throw new SubscriptionBindingConflictError(
+        paymentId,
+        providerSubscriptionId,
+        'BINDING_APPLICATION_MISMATCH',
+      );
+    }
+
+    return autoRenewalOperation;
   }
 }
