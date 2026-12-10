@@ -183,6 +183,7 @@ function fixture() {
       .mockResolvedValue(),
     bindProviderSubscription: vi.fn<SubscriptionsRepository['bindProviderSubscription']>().mockResolvedValue(),
     findByUserId: vi.fn<SubscriptionsRepository['findByUserId']>(),
+    hasBusinessAccessAt: vi.fn<SubscriptionsRepository['hasBusinessAccessAt']>(),
     markExpired: vi.fn<SubscriptionsRepository['markExpired']>(),
     markActive: vi.fn<SubscriptionsRepository['markActive']>(),
     setAutoRenewalState: vi.fn<SubscriptionsRepository['setAutoRenewalState']>(),

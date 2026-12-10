@@ -656,6 +656,7 @@ function fixture(overrides: Partial<SuccessfulPayment> = {}) {
     bindProviderSubscription: vi.fn<SubscriptionsRepository['bindProviderSubscription']>(),
     findPaymentApplication: vi.fn<SubscriptionsRepository['findPaymentApplication']>().mockResolvedValue(null),
     findByUserId: vi.fn<SubscriptionsRepository['findByUserId']>().mockResolvedValue([]),
+    hasBusinessAccessAt: vi.fn<SubscriptionsRepository['hasBusinessAccessAt']>(),
     markExpired: vi.fn<SubscriptionsRepository['markExpired']>().mockResolvedValue(),
     markActive: vi.fn<SubscriptionsRepository['markActive']>().mockResolvedValue(),
     setAutoRenewalState: vi.fn<SubscriptionsRepository['setAutoRenewalState']>().mockResolvedValue(),

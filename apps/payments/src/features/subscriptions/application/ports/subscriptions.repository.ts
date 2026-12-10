@@ -49,6 +49,8 @@ export abstract class SubscriptionsRepository {
 
   abstract findByUserId(userId: number, tx: PaymentsTransactionContext): Promise<SubscriptionForPayment[]>;
 
+  abstract hasBusinessAccessAt(userId: number, now: Date, tx: PaymentsTransactionContext): Promise<boolean>;
+
   abstract markExpired(subscriptionIds: string[], tx: PaymentsTransactionContext): Promise<void>;
 
   abstract markActive(subscriptionIds: string[], tx: PaymentsTransactionContext): Promise<void>;

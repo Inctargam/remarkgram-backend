@@ -73,6 +73,22 @@ export class PrismaSubscriptionsRepository extends SubscriptionsRepository {
     }));
   }
 
+  async hasBusinessAccessAt(userId: number, now: Date, tx: PaymentsTransactionContext): Promise<boolean> {
+    const client = tx as Prisma.TransactionClient;
+    const subscription = await client.subscription.findFirst({
+      where: {
+        userId,
+        // Оплаченный период может уже начаться, пока воркер ещё не перевёл PENDING в ACTIVE.
+        status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING] },
+        startsAt: { lte: now },
+        expiresAt: { gt: now },
+      },
+      select: { id: true },
+    });
+
+    return subscription !== null;
+  }
+
   async findPaymentApplication(
     paymentId: string,
     tx: PaymentsTransactionContext,

@@ -13,6 +13,29 @@ import type {
 } from '../../application/types/subscriptions.types.js';
 import { PrismaSubscriptionsRepository } from './prisma-subscriptions.repository.js';
 
+describe('PrismaSubscriptionsRepository.hasBusinessAccessAt', () => {
+  it.each([
+    [{ id: 'paid-subscription' }, true],
+    [null, false],
+  ] as const)('returns business access for a matching row of %j', async (row, expected) => {
+    const { repository, tx } = fixture();
+    const now = new Date('2026-11-03T12:00:00.000Z');
+    tx.subscription.findFirst.mockResolvedValue(row);
+
+    await expect(repository.hasBusinessAccessAt(42, now, tx)).resolves.toBe(expected);
+
+    expect(tx.subscription.findFirst).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        userId: 42,
+        status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.PENDING] },
+        startsAt: { lte: now },
+        expiresAt: { gt: now },
+      },
+      select: { id: true },
+    });
+  });
+});
+
 describe('PrismaSubscriptionsRepository: payment application', () => {
   it('reconstructs the original result from the operation snapshot without reading subscription states', async () => {
     const { repository, tx } = fixture();
@@ -274,7 +297,7 @@ describe('PrismaSubscriptionsRepository: payment application', () => {
 function fixture() {
   const tx = {
     $executeRaw: vi.fn<(sql: TemplateStringsArray, key: string) => Promise<number>>().mockResolvedValue(1),
-    subscription: { create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    subscription: { create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), findFirst: vi.fn() },
     subscriptionPaymentApplication: { findUnique: vi.fn() },
     autoRenewalOperation: { update: vi.fn(), create: vi.fn() },
   };

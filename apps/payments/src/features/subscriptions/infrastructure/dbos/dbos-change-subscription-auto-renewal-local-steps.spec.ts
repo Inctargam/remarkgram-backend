@@ -170,6 +170,7 @@ function fixture() {
   const repository = {
     lockByUserId: vi.fn<SubscriptionsRepository['lockByUserId']>().mockResolvedValue(),
     findByUserId: vi.fn<SubscriptionsRepository['findByUserId']>().mockResolvedValue([subscription]),
+    hasBusinessAccessAt: vi.fn<SubscriptionsRepository['hasBusinessAccessAt']>(),
     createAutoRenewalOperation: vi.fn<SubscriptionsRepository['createAutoRenewalOperation']>().mockResolvedValue(),
     completeAutoRenewalOperation: vi.fn<SubscriptionsRepository['completeAutoRenewalOperation']>().mockResolvedValue(),
     findPaymentApplication: vi.fn<SubscriptionsRepository['findPaymentApplication']>(),
